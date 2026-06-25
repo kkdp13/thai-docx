@@ -46,12 +46,15 @@ def scan_docx(path):
         rfonts = rpr.find(qn("w:rFonts")) if rpr is not None else None
         if rfonts is None or not rfonts.get(qn("w:cs")):
             reasons.append("missing w:rFonts w:cs (Thai font slot)")
-        # szCs only required when the run pins a Latin size
+        # szCs only required when the run pins a Latin size. We flag a MISSING
+        # complex size, not a *different* one: set_thai_run deliberately allows
+        # szCs != sz (a distinct Thai size), so an unequal value is valid, not
+        # broken. Only "has w:sz but no w:szCs at all" leaves Thai unsized.
         sz = rpr.find(qn("w:sz")) if rpr is not None else None
         if sz is not None:
             szcs = rpr.find(qn("w:szCs")) if rpr is not None else None
-            if szcs is None or szcs.get(qn("w:val")) != sz.get(qn("w:val")):
-                reasons.append("w:sz without matching w:szCs (Thai size mismatch)")
+            if szcs is None:
+                reasons.append("w:sz without any w:szCs (Thai size unset)")
         lang = rpr.find(qn("w:lang")) if rpr is not None else None
         if lang is None or not lang.get(qn("w:bidi")):
             reasons.append("missing w:lang w:bidi")

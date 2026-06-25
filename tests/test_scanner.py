@@ -6,7 +6,9 @@ from pathlib import Path
 
 from docx import Document
 
-from thai_docx import enforce_thai
+from docx.shared import Pt
+
+from thai_docx import enforce_thai, set_thai_run
 from thai_docx.verify_thai_docx import scan_docx
 
 
@@ -48,6 +50,44 @@ def test_cli_exit_codes(tmp_path):
         capture_output=True, text=True,
     )
     assert r_bad.returncode != 0
+
+
+def test_scanner_allows_distinct_thai_size(tmp_path):
+    """A deliberate szCs != sz (Thai bigger than Latin) must NOT be flagged.
+
+    set_thai_run lets a document pin a different Thai size; the old scanner
+    treated 'szCs != sz' as broken and false-positived on this valid pattern.
+    """
+    doc = Document()
+    p = doc.add_paragraph()
+    r = p.add_run("ไทย ABC")
+    set_thai_run(
+        r,
+        thai_font="TH Sarabun New",
+        latin_font="Calibri",
+        thai_size=Pt(16),   # szCs = 32
+        latin_size=Pt(11),  # sz   = 22  (deliberately different)
+    )
+    # also needs bidi to be fully clean
+    enforce_thai(doc)  # idempotent; fills lang/bidi, keeps the distinct sizes
+    out = tmp_path / "distinct.docx"
+    doc.save(str(out))
+
+    problems = scan_docx(str(out))
+    assert problems == [], f"distinct Thai size must be valid, got {problems}"
+
+
+def test_scanner_flags_missing_szcs(tmp_path):
+    """A run with w:sz but NO w:szCs at all is still flagged (Thai size unset)."""
+    doc = Document()
+    p = doc.add_paragraph()
+    r = p.add_run("ขนาดไม่ครบ")
+    r.font.size = Pt(14)  # python-docx writes w:sz only, no szCs
+    out = tmp_path / "no_szcs.docx"
+    doc.save(str(out))
+
+    problems = scan_docx(str(out))
+    assert any("szCs" in pr.reason for pr in problems)
 
 
 def test_cli_scans_folder(tmp_path):

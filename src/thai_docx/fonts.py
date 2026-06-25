@@ -9,7 +9,8 @@ How (OOXML font embedding):
   * ``fontTable.xml`` gets a ``<w:font>`` entry per family with
     ``<w:embedRegular>``/``<w:embedBold>``/… r:id relationships.
   * The TTF bytes are stored **obfuscated**: Word XORs the first 32 bytes with
-    the 16-byte GUID (from the relationship target filename) applied twice.
+    a per-font 16-byte GUID (we generate one with ``uuid.uuid4()`` and record
+    it in the ``w:fontKey`` attribute) applied twice.
 
 ⚠️ Licensing: only embed fonts whose license permits embedding/redistribution.
 TH Sarabun New (SIPA / National Font project) is freely redistributable, but

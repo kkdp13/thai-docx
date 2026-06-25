@@ -55,11 +55,19 @@ def insert_thai_breaks(doc):
     if not HAS_PYTHAINLP:
         warnings.warn("pythainlp not installed; insert_thai_breaks skipped", RuntimeWarning)
         return doc
-    from ._runs import iter_runs
+    from ._runs import iter_runs, blob_part_roots, flush_blob_part
     from docx.oxml.ns import qn
 
-    for r in iter_runs(doc):
-        for t in r.findall(qn("w:t")):
-            if t.text and _THAI_CHAR.search(t.text):
-                t.text = insert_thai_breaks_text(t.text)
+    def _break_runs(runs):
+        for r in runs:
+            for t in r.findall(qn("w:t")):
+                if t.text and _THAI_CHAR.search(t.text):
+                    t.text = insert_thai_breaks_text(t.text)
+
+    # iter_runs covers live parts (and yields blob runs too, but those edits are
+    # thrown away); re-process footnotes/endnotes on a tree we write back.
+    _break_runs(iter_runs(doc))
+    for part, root in blob_part_roots(doc):
+        _break_runs(root.iter(qn("w:r")))
+        flush_blob_part(part, root)
     return doc

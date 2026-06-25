@@ -1,7 +1,8 @@
 """Paragraph/page layout fixes for Thai documents.
 
-* ``fix_line_spacing`` — switch line spacing to **At least** instead of
-  **Exactly**, so tall Thai stacks (upper vowel + tone mark) are never clipped.
+* ``fix_line_spacing`` — rewrite **Exactly** line spacing to **At least** so
+  tall Thai stacks (upper vowel + tone mark) are never clipped, while leaving
+  proportional (1.5x/2x) spacing the user chose on purpose untouched.
 * ``apply_thai_gov_layout`` — A4 page, standard Thai-government margins, and
   TH Sarabun New at 16pt on the Normal style. (Crest/letterhead is left as a
   TODO — see SKILL.md — because it needs an image asset.)
@@ -21,13 +22,23 @@ def _half_points(size):
 
 
 def fix_line_spacing(doc, min_pt=Pt(0)):
-    """Set every paragraph's spacing to lineRule='atLeast'.
+    """Convert clipping 'exact' line spacing to 'atLeast' (tone-mark safe).
 
-    With 'exact' line rules, Word crops the top of Thai tone marks. 'atLeast'
-    keeps the requested rhythm but lets a tall line grow when it must.
+    Clipping of Thai upper vowels / tone marks comes **only** from lineRule
+    ``'exact'`` (a fixed line height Word will not grow). So we rewrite:
 
-    ``min_pt`` is the floor height (in Pt) — if a paragraph already requests a
-    larger line, that larger value is kept.
+      * ``'exact'``      -> ``'atLeast'`` (keeps the height as a floor, but lets
+                            a tall Thai stack grow instead of being cropped).
+      * no spacing set   -> ``'atLeast'`` at ``min_pt`` (only when ``min_pt`` > 0).
+
+    Proportional spacing (lineRule ``'auto'`` — e.g. the user's intentional 1.5x
+    line spacing) is **left untouched**: it already grows with line height and
+    never clips, so overriding it to a fixed ``atLeast`` would silently break
+    the user's chosen layout. ``'atLeast'`` paragraphs are likewise kept (and
+    only raised to ``min_pt`` if a floor is requested).
+
+    ``min_pt`` is the floor height (in Pt) applied when we do set ``atLeast`` —
+    if a paragraph already requests a larger line, that larger value is kept.
     """
     # 'w:line' is measured in twentieths of a point.
     floor = int(round(min_pt.pt * 20)) if isinstance(min_pt, Length) else int(min_pt) * 20
@@ -43,14 +54,26 @@ def fix_line_spacing(doc, min_pt=Pt(0)):
 
 def _set_at_least(p_el, floor_twentieths):
     pPr = p_el.get_or_add_pPr()
-    spacing = get_or_add(pPr, "w:spacing")
+    spacing = pPr.find(qn("w:spacing"))
+    rule = spacing.get(qn("w:lineRule")) if spacing is not None else None
+
+    # Leave proportional spacing ('auto', the user's deliberate 1.5x/2x line
+    # spacing) alone — it grows with the line and never clips Thai stacks.
+    if rule == "auto":
+        return
+
+    # Only 'exact' clips. 'atLeast' is already safe. A paragraph with no
+    # spacing inherits the style's rule (often proportional) — only impose a
+    # floor when the caller explicitly asked for one.
+    if rule != "exact" and floor_twentieths == 0:
+        return
+
+    if spacing is None:
+        spacing = get_or_add(pPr, "w:spacing")
     current = spacing.get(qn("w:line"))
-    rule = spacing.get(qn("w:lineRule"))
-    # Only override 'exact'/'auto'; compute a sensible line height.
-    line_val = None
-    if current and rule in ("exact", "atLeast"):
+    if current:
         line_val = max(int(current), floor_twentieths) if floor_twentieths else int(current)
-    elif floor_twentieths:
+    else:
         line_val = floor_twentieths
     if line_val:
         set_attr(spacing, "w:line", str(line_val))

@@ -50,8 +50,15 @@ def _strip_fake_spaces(text):
     """Remove spaces that sit *between two Thai characters*.
 
     PDF copy often inserts a space between every glyph. We drop a space only
-    when both neighbours are Thai, so spaces around English/numbers survive.
-    Also collapses a run of spaces that is entirely surrounded by Thai.
+    when both neighbours are Thai, so spaces around English/ASCII numbers
+    survive. Also collapses a run of spaces that is entirely surrounded by Thai.
+
+    Note: the Thai Unicode block includes Thai numerals (๐-๙), so a space
+    between two Thai digits — or between a Thai digit and a Thai letter — is
+    treated as a fake glyph-gap and removed. This is intentional for the PDF
+    copy-paste use case (where digits are glyph-spaced like everything else);
+    pass digit-bearing text through before any digit-grouping if you need to
+    keep such spaces.
     """
     out = []
     n = len(text)

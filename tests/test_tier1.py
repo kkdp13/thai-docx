@@ -37,6 +37,42 @@ def test_fix_line_spacing_at_least(roundtrip):
     assert spacing.get(qn("w:lineRule")) == "atLeast"
 
 
+def test_fix_line_spacing_preserves_proportional(roundtrip):
+    """Proportional (lineRule='auto', e.g. 1.5x) spacing must be left untouched."""
+    doc = Document()
+    p = doc.add_paragraph("บรรทัด 1.5 เท่า")
+    # set 1.5x proportional spacing the way Word does (line=360 = 1.5*240, auto)
+    pPr = p._p.get_or_add_pPr()
+    spacing = pPr.makeelement(qn("w:spacing"), {})
+    spacing.set(qn("w:line"), "360")
+    spacing.set(qn("w:lineRule"), "auto")
+    pPr.append(spacing)
+
+    fix_line_spacing(doc)  # no floor
+    doc = roundtrip(doc)
+
+    sp = doc.paragraphs[0]._p.pPr.find(qn("w:spacing"))
+    assert sp.get(qn("w:lineRule")) == "auto", "proportional spacing was clobbered"
+    assert sp.get(qn("w:line")) == "360"
+
+
+def test_fix_line_spacing_rewrites_exact(roundtrip):
+    """'exact' (the clipping rule) is rewritten to 'atLeast'."""
+    doc = Document()
+    p = doc.add_paragraph("บรรทัดความสูงคงที่")
+    pPr = p._p.get_or_add_pPr()
+    spacing = pPr.makeelement(qn("w:spacing"), {})
+    spacing.set(qn("w:line"), "240")
+    spacing.set(qn("w:lineRule"), "exact")
+    pPr.append(spacing)
+
+    fix_line_spacing(doc)
+    doc = roundtrip(doc)
+
+    sp = doc.paragraphs[0]._p.pPr.find(qn("w:spacing"))
+    assert sp.get(qn("w:lineRule")) == "atLeast", "exact must become atLeast"
+
+
 def test_enforce_covers_tables_header_footer(roundtrip):
     doc = Document()
     # table

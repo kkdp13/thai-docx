@@ -27,7 +27,7 @@ with the default 22 half-points). The docDefaults szCs covers the inherited case
 from docx.oxml.ns import qn
 
 from ._xml import get_or_add, rfonts, set_attr, get_attr
-from ._runs import iter_runs
+from ._runs import iter_runs, blob_part_roots, flush_blob_part
 
 DEFAULT_THAI_FONT = "TH Sarabun New"
 THAI_BIDI = "th-TH"
@@ -55,6 +55,8 @@ def enforce_thai(
     _enforce_docdefaults(doc, thai_font, bidi, force)
     _enforce_styles(doc, thai_font, force)
 
+    # Live-element parts (body, tables, header/footer, numbering, comments,
+    # text boxes) — mutated in place; persisted automatically on save.
     for r in iter_runs(doc):
         _enforce_run(r, thai_font, bidi, force)
 
@@ -64,6 +66,20 @@ def enforce_thai(
             for t in r.findall(qn("w:t")):
                 if t.text:
                     t.text = to_thai_digits(t.text)
+
+    # Footnotes/endnotes live in blob-only parts: parse, enforce (+ optional
+    # digit conversion), and write the bytes back so the edits survive
+    # doc.save. iter_runs above mutated a throwaway copy of these; here we do it
+    # on the tree we actually persist.
+    for part, root in blob_part_roots(doc):
+        for r in root.iter(qn("w:r")):
+            _enforce_run(r, thai_font, bidi, force)
+            if thai_digits:
+                from .text import to_thai_digits
+                for t in r.findall(qn("w:t")):
+                    if t.text:
+                        t.text = to_thai_digits(t.text)
+        flush_blob_part(part, root)
 
     if insert_breaks:
         from .breaks import insert_thai_breaks
