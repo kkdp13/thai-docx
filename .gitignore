@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# venv
+.venv/
+venv/
+
+# outputs / temp docx
+outputs/
+*.tmp.docx
+tmp_*.docx
+
+# OS / editor
+.DS_Store
+.pytest_cache/
