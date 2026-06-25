@@ -15,6 +15,7 @@ venv/
 outputs/
 *.tmp.docx
 tmp_*.docx
+examples/quickstart_out.docx
 
 # OS / editor
 .DS_Store
