@@ -30,6 +30,12 @@
       <div class="row"><span class="label">Where</span><span class="value"><code>.gitignore, README.md, SKILL.md, pyproject.toml, src/thai_docx/__init__.py, src/thai_docx/_runs.py, src/thai_docx/_xml.py, src/thai_docx/breaks.py, src/thai_docx/enforce.py, src/thai_docx/file_ops.py, src/thai_docx/fonts.py, src/thai_docx/layout.py, src/thai_docx/run_format.py, src/thai_docx/template.py, src/thai_docx/text.py, src/thai_docx/verify_thai_docx.py, tests/conftest.py, tests/test_breaks.py, tests/test_clean_text.py, tests/test_enforce.py, tests/test_fonts.py, tests/test_scanner.py, tests/test_set_thai_run.py, tests/test_tier1.py</code></span></div>
       <div class="row"><span class="label">Why</span><span class="value">python-docx ตั้งแค่ Latin slot ทำให้ Word เรนเดอร์ไทยผิด (วรรณยุกต์ลอย/ฟอนต์หด/bold ไม่ติด) — skill นี้เติม complex-script props ครบทุกระดับ + เครื่องมือ clean/break/embed/verify ให้ส่งงานไทยได้จริง</span></div>
     </div>
+    <div class="entry">
+      <div class="entry-what">fix(thai-docx): footnotes/endnotes ได้ w:cs จริงผ่าน blob write-back + แก้ scanner/spacing/docstring ตามรีวิว chopper</div>
+      <div class="row"><span class="label">When</span><span class="value when-value">2026-06-25 11:06:54</span></div>
+      <div class="row"><span class="label">Where</span><span class="value"><code>src/thai_docx/_runs.py, src/thai_docx/breaks.py, src/thai_docx/enforce.py, src/thai_docx/fonts.py, src/thai_docx/layout.py, src/thai_docx/text.py, src/thai_docx/verify_thai_docx.py, tests/test_footnotes.py, tests/test_scanner.py, tests/test_tier1.py</code></span></div>
+      <div class="row"><span class="label">Why</span><span class="value">เชิงอรรถ/อ้างอิงท้ายเรื่องเป็น generic Part (blob-only ไม่มี .element) ทำให้ iter_runs ข้าม → run ไทยในเชิงอรรถไม่ได้ complex-script slot เพี้ยนในเอกสารกฎหมาย; แก้ให้ parse blob → enforce → เขียน bytes กลับ part._blob (pattern เดียวกับ fontTable) ครอบ enforce_thai/thai_digits/insert_breaks/scanner จริง พร้อมเทสต์ inject footnote part. minor: scanner ไม่ flag szCs!=sz ที่ตั้งใจ (set_thai_run), fix_line_spacing ไม่ทับ lineRule=auto proportional แก้เฉพาะ exact, docstring GUID/fonts + _strip_fake_spaces ระบุ behavior ตั้งใจ</span></div>
+    </div>
   </div>
 </div>
 </body>

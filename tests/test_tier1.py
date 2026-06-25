@@ -73,6 +73,85 @@ def test_fix_line_spacing_rewrites_exact(roundtrip):
     assert sp.get(qn("w:lineRule")) == "atLeast", "exact must become atLeast"
 
 
+def test_fix_line_spacing_pPr_child_order(roundtrip):
+    """Regression: fix_line_spacing must insert <w:spacing> at the schema-correct
+    position inside CT_PPr (pStyle … numPr … spacing … ind).
+
+    Previously <w:spacing> was created via the CT_RPr-only get_or_add helper,
+    which placed it *before* pStyle on a styled/numbered/indented paragraph —
+    invalid CT_PPr order, so Word flags the file unreadable/recoverable.
+    """
+    doc = Document()
+    p = doc.add_paragraph("ย่อหน้ามีสไตล์ เลขข้อ และย่อหน้า")
+    pPr = p._p.get_or_add_pPr()
+    # Build pPr with pStyle + numPr + ind but deliberately NO spacing.
+    pStyle = pPr.makeelement(qn("w:pStyle"), {qn("w:val"): "ListParagraph"})
+    pPr.append(pStyle)
+    numPr = pPr.makeelement(qn("w:numPr"), {})
+    numPr.append(numPr.makeelement(qn("w:ilvl"), {qn("w:val"): "0"}))
+    numPr.append(numPr.makeelement(qn("w:numId"), {qn("w:val"): "1"}))
+    pPr.append(numPr)
+    ind = pPr.makeelement(qn("w:ind"), {qn("w:left"): "720"})
+    pPr.append(ind)
+    assert pPr.find(qn("w:spacing")) is None  # precondition
+
+    # min_pt > 0 so a paragraph with no spacing gets one created.
+    fix_line_spacing(doc, min_pt=Pt(20))
+    doc = roundtrip(doc)
+
+    pPr = doc.paragraphs[0]._p.pPr
+    order = [child.tag for child in pPr]
+    i_pstyle = order.index(qn("w:pStyle"))
+    i_numpr = order.index(qn("w:numPr"))
+    i_spacing = order.index(qn("w:spacing"))
+    i_ind = order.index(qn("w:ind"))
+    # CT_PPr schema order: pStyle < numPr < spacing < ind
+    assert i_pstyle < i_spacing, "pStyle must come before spacing"
+    assert i_numpr < i_spacing, "numPr must come before spacing"
+    assert i_spacing < i_ind, "spacing must come before ind"
+    # and it really is an atLeast floor
+    sp = pPr.find(qn("w:spacing"))
+    assert sp.get(qn("w:lineRule")) == "atLeast"
+
+
+def test_enforce_thai_file_overwrite_guard(tmp_path):
+    """enforce_thai_file refuses to clobber an existing out_path unless asked."""
+    src = tmp_path / "in.docx"
+    out = tmp_path / "out.docx"
+    d = Document()
+    d.add_paragraph("ต้นฉบับ")
+    d.save(str(src))
+    # pre-existing destination with sentinel content
+    existing = Document()
+    existing.add_paragraph("ห้ามทับ")
+    existing.save(str(out))
+
+    import pytest
+    with pytest.raises(FileExistsError):
+        enforce_thai_file(str(src), str(out))
+    # untouched
+    assert Document(str(out)).paragraphs[0].text == "ห้ามทับ"
+
+    # overwrite=True proceeds
+    enforce_thai_file(str(src), str(out), overwrite=True)
+    assert Document(str(out)).paragraphs[0].text == "ต้นฉบับ"
+
+
+def test_enforce_thai_file_in_place_atomic(tmp_path):
+    """In-place enforce (in_path == out_path) is allowed and applies Thai props."""
+    path = tmp_path / "doc.docx"
+    d = Document()
+    d.add_paragraph("เอกสารแก้ในที่")
+    d.save(str(path))
+
+    enforce_thai_file(str(path), str(path))  # in-place, no overwrite flag needed
+    run = Document(str(path)).paragraphs[0].runs[0]
+    assert rfonts_attr(run, "cs") is not None
+    # no leftover temp file in the dir
+    leftovers = [p.name for p in tmp_path.iterdir() if p.name != "doc.docx"]
+    assert leftovers == [], f"temp files leaked: {leftovers}"
+
+
 def test_enforce_covers_tables_header_footer(roundtrip):
     doc = Document()
     # table

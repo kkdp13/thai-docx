@@ -137,22 +137,23 @@ def _embed_family(font_table_part, font_table_el, family, slots):
             if path and not os.path.exists(path):
                 warnings.warn(f"embed_fonts: missing font file {path!r}; skipped", RuntimeWarning)
             continue
-        rid = _add_obfuscated_font_part(font_table_part, path)
+        rid, guid = _add_obfuscated_font_part(font_table_part, path)
         embed_el = font_el.makeelement(qn(tag), {})
         embed_el.set(qn("r:id"), rid)
         # fontKey GUID attribute (the same GUID used to obfuscate)
-        embed_el.set(qn("w:fontKey"), _last_guid[0])
+        embed_el.set(qn("w:fontKey"), guid)
         font_el.append(embed_el)
 
 
-# stash last guid so the embed element can record the matching fontKey
-_last_guid = [""]
-
-
 def _add_obfuscated_font_part(font_table_part, ttf_path):
+    """Add one obfuscated font part and return ``(rid, guid)``.
+
+    The GUID is returned (rather than stashed in a module global) so the caller
+    pairs the matching ``w:fontKey`` with the right embed element — safe even if
+    embedding is ever parallelised.
+    """
     package = font_table_part.package
     guid = "{%s}" % str(uuid.uuid4()).upper()
-    _last_guid[0] = guid
 
     with open(ttf_path, "rb") as fh:
         data = fh.read()
@@ -164,7 +165,7 @@ def _add_obfuscated_font_part(font_table_part, ttf_path):
     # Relating from fontTable makes the part reachable from the package root, so
     # the writer serializes it and registers its content type automatically.
     rid = font_table_part.relate_to(part, _FONT_REL_TYPE)
-    return rid
+    return rid, guid
 
 
 def _next_font_index(package):

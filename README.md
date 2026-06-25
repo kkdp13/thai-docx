@@ -68,7 +68,12 @@ letterhead/crest and document structure are your responsibility.
 
 **Font licensing:** `embed_fonts` embeds whatever font file you give it. Only
 embed fonts whose license permits embedding/redistribution. *TH Sarabun New*
-(National Font project) is freely redistributable; verify any other font
-yourself.
+ships under the [National Font project][natfont] (13 ฟอนต์แห่งชาติ, SIPA/DGA)
+and is freely redistributable. Many open Thai fonts (e.g. the [Google Fonts
+Sarabun family][sarabun]) use the [SIL Open Font License][ofl], which permits
+embedding. Always verify the license of any font you pass in.
 
 [python-docx]: https://python-docx.readthedocs.io/
+[natfont]: https://www.f0nt.com/release/13-free-fonts-from-sipa/
+[sarabun]: https://fonts.google.com/specimen/Sarabun/license
+[ofl]: https://openfontlicense.org/

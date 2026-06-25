@@ -11,7 +11,7 @@ from docx.enum.section import WD_SECTION
 from docx.oxml.ns import qn
 from docx.shared import Mm, Pt, Length
 
-from ._xml import get_or_add, set_attr, rfonts
+from ._xml import get_or_add, set_attr, rfonts  # noqa: F401 (get_or_add used for rPr)
 from .enforce import DEFAULT_THAI_FONT
 
 
@@ -69,7 +69,11 @@ def _set_at_least(p_el, floor_twentieths):
         return
 
     if spacing is None:
-        spacing = get_or_add(pPr, "w:spacing")
+        # CT_PPr.get_or_add_spacing() inserts <w:spacing> at the schema-correct
+        # position (after pStyle/numPr, before ind). The generic _xml.get_or_add
+        # only knows CT_RPr ordering and would mis-place it inside a styled /
+        # numbered / indented pPr, making Word flag the file as unreadable.
+        spacing = pPr.get_or_add_spacing()
     current = spacing.get(qn("w:line"))
     if current:
         line_val = max(int(current), floor_twentieths) if floor_twentieths else int(current)
@@ -80,10 +84,10 @@ def _set_at_least(p_el, floor_twentieths):
     set_attr(spacing, "w:lineRule", "atLeast")
 
 
-# pPr child order (subset) — w:spacing must precede w:ind etc.; get_or_add in
-# _xml only orders rPr children, so we rely on python-docx's get_or_add_pPr +
-# spacing already being early. spacing is created fresh and appended which is
-# acceptable here because a bare pPr typically has nothing after it.
+# Note: <w:spacing> is created via CT_PPr.get_or_add_spacing() (above), which
+# places it in the OOXML-mandated CT_PPr order (pStyle … numPr … spacing … ind).
+# We must NOT route pPr children through _xml.get_or_add — that helper only knows
+# the CT_RPr ordering and would corrupt a styled/numbered/indented paragraph.
 
 
 def apply_thai_gov_layout(
