@@ -36,6 +36,12 @@
       <div class="row"><span class="label">Where</span><span class="value"><code>src/thai_docx/_runs.py, src/thai_docx/breaks.py, src/thai_docx/enforce.py, src/thai_docx/fonts.py, src/thai_docx/layout.py, src/thai_docx/text.py, src/thai_docx/verify_thai_docx.py, tests/test_footnotes.py, tests/test_scanner.py, tests/test_tier1.py</code></span></div>
       <div class="row"><span class="label">Why</span><span class="value">เชิงอรรถ/อ้างอิงท้ายเรื่องเป็น generic Part (blob-only ไม่มี .element) ทำให้ iter_runs ข้าม → run ไทยในเชิงอรรถไม่ได้ complex-script slot เพี้ยนในเอกสารกฎหมาย; แก้ให้ parse blob → enforce → เขียน bytes กลับ part._blob (pattern เดียวกับ fontTable) ครอบ enforce_thai/thai_digits/insert_breaks/scanner จริง พร้อมเทสต์ inject footnote part. minor: scanner ไม่ flag szCs!=sz ที่ตั้งใจ (set_thai_run), fix_line_spacing ไม่ทับ lineRule=auto proportional แก้เฉพาะ exact, docstring GUID/fonts + _strip_fake_spaces ระบุ behavior ตั้งใจ</span></div>
     </div>
+    <div class="entry">
+      <div class="entry-what">fix(thai-docx): แก้ schema-order bug pPr ใน fix_line_spacing + overwrite guard + atomic in-place + return guid + pin deps (audit jinbe)</div>
+      <div class="row"><span class="label">When</span><span class="value when-value">2026-06-25 11:19:57</span></div>
+      <div class="row"><span class="label">Where</span><span class="value"><code>.claude/change_log.html, README.md, pyproject.toml, src/thai_docx/file_ops.py, src/thai_docx/fonts.py, src/thai_docx/layout.py, tests/test_tier1.py</code></span></div>
+      <div class="row"><span class="label">Why</span><span class="value">get_or_add(pPr,'w:spacing') ใช้ลำดับ rPr ผิด → spacing แทรกก่อน pStyle → Word เด้ง unreadable; เปลี่ยนเป็น CT_PPr.get_or_add_spacing() วางถูก schema. เพิ่ม overwrite=False กันทับไฟล์ลูกค้า + os.replace atomic กันไฟล์เสียถ้า crash. คืน guid ตรงแทน global _last_guid กัน race. เพิ่ม lxml + pin python-docx<2.0 กัน _blob API แตก. เพิ่มเทสต์ pPr order กัน regression</span></div>
+    </div>
   </div>
 </div>
 </body>
